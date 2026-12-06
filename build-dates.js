@@ -5,7 +5,10 @@ const fs = require('fs');
 const { execFileSync } = require('child_process');
 const dir = process.argv[2] || __dirname;
 const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8' }).trim();
-const today = new Date().toISOString().slice(0, 10);
+// Full ISO 8601 datetimes with offset: Google flags date-only
+// dateModified on ProfilePage as an invalid datetime.
+const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+const today = now.slice(0, 10);
 // A file counts as changed only if it differs from the last commit in
 // more than the dates this script writes, so running it twice is safe.
 const strip = t => t.replace(/,?\s*"dateModified": "[^"]*"/g, '').replace(/\s+/g, ' ');
@@ -15,7 +18,10 @@ function changed(f) {
   catch (e) { return true; }
   return strip(head) !== strip(fs.readFileSync(`${dir}/${f}`, 'utf8'));
 }
-const dateOf = f => (changed(f) ? today : git('log', '-1', '--format=%cs', '--', f)) || today;
+// Uncommitted pages keep a time already set today, so re-runs are stable.
+const dateOf = (f, prev) => changed(f)
+  ? (prev && prev.startsWith(today) ? prev : now)
+  : git('log', '-1', '--format=%cI', '--', f) || now;
 const MAIN = ['CreativeWork', 'CollectionPage', 'ProfilePage', 'WebSite'];
 const B = 'https://frederikfrede.com/';
 
@@ -27,11 +33,11 @@ for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.html'))) {
   const re = /(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/;
   const m = html.match(re);
   if (!m) continue;
-  const date = dateOf(file);
-  dates[file] = date;
   const data = JSON.parse(m[2]);
   const nodes = data['@graph'] || [data];
   const main = nodes.find(n => MAIN.includes(n['@type']));
+  const date = dateOf(file, main && main.dateModified);
+  dates[file] = date;
   if (!main || main.dateModified === date) continue;
   main.dateModified = date;
   html = html.replace(re, (_, a, __, c) => `${a}\n${JSON.stringify(data, null, 2)}\n${c}`);
@@ -43,7 +49,7 @@ let sm = fs.readFileSync(`${dir}/sitemap.xml`, 'utf8');
 let urls = 0;
 sm = sm.replace(/<url>\s*<loc>([^<]+)<\/loc>\s*<lastmod>[^<]*<\/lastmod>/g, (block, loc) => {
   const file = loc === B ? 'index.html' : loc.replace(B, '');
-  const date = dates[file] || (fs.existsSync(`${dir}/${file}`) ? dateOf(file) : today);
+  const date = (dates[file] || (fs.existsSync(`${dir}/${file}`) ? dateOf(file) : now)).slice(0, 10);
   urls++;
   return block.replace(/<lastmod>[^<]*<\/lastmod>/, `<lastmod>${date}</lastmod>`);
 });
