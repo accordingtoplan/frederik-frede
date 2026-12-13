@@ -562,6 +562,128 @@ p a:hover,
 .cs-tagline { font-size: clamp(20px, 2.8vw, 32px); font-weight: 700; color: var(--grey-dark); line-height: 1.1; letter-spacing: -0.02em; }
 .cs-desc { font-size: 15px; color: var(--grey-mid); line-height: 1.65; max-width: 420px; }
 
+/* ── Page transitions ──
+   A short cross-fade between pages. The nav holds still. When a project card
+   is clicked, footer.js tags its image so it grows into the case hero.
+   Browsers without cross-document view transitions navigate as before. */
+:root {
+  --fx-page-dur: 0.35s;  /* cross-fade between pages */
+  --fx-hero-dur: 0.55s;  /* card image growing into the case hero */
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .nav { view-transition-name: fx-nav; }
+  main > .cs-header + .cs-media-full > :first-child { view-transition-name: fx-hero; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--fx-page-dur);
+    animation-timing-function: var(--fx-ease);
+  }
+  ::view-transition-group(fx-hero) {
+    animation-duration: var(--fx-hero-dur);
+    animation-timing-function: var(--fx-ease);
+  }
+  ::view-transition-old(fx-hero),
+  ::view-transition-new(fx-hero) {
+    height: 100%;
+    object-fit: cover; /* different crops blend without stretching */
+    animation-duration: var(--fx-hero-dur);
+  }
+}
+
+/* ── First-screen headline ──
+   The page headline settles into place on load. It starts partly visible, so
+   the first paint is not held back, and it needs no JavaScript. */
+:root {
+  --fx-load-dur: 0.8s;
+  --fx-load-rise: 0.16em;
+  --fx-load-from: 0.35;   /* starting opacity; keep above 0 so nothing waits */
+}
+@media (prefers-reduced-motion: no-preference) {
+  main h1 { animation: fx-load var(--fx-load-dur) var(--fx-ease) both; }
+  @keyframes fx-load {
+    from { opacity: var(--fx-load-from); transform: translateY(var(--fx-load-rise)); }
+  }
+}
+
+/* ── Pullquote read-in ──
+   The words of a pullquote go from dim to full as the quote travels from the
+   bottom of the screen to the middle, tied to scroll position. footer.js
+   wraps the words; browsers without scroll-driven animations keep the
+   normal line-by-line entrance instead. */
+:root {
+  --fx-read-dim: 0.22;    /* opacity of a word before it is "read" */
+  --fx-read-start: 14%;   /* where on the way through the screen the first word lights */
+  --fx-read-span: 30%;    /* distance over which the words light one after another */
+  --fx-read-word: 12%;    /* distance one word takes to light */
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .fx-read { view-timeline-name: --fx-read; }
+    .fx-read .fx-w {
+      opacity: 1;
+      transform: none;
+      transition: none;
+      animation: fx-read linear both;
+      animation-timeline: --fx-read;
+      animation-range:
+        cover calc(var(--fx-read-start) + var(--fx-k, 0) * var(--fx-read-span))
+        cover calc(var(--fx-read-start) + var(--fx-k, 0) * var(--fx-read-span) + var(--fx-read-word));
+    }
+    @keyframes fx-read { from { opacity: var(--fx-read-dim); } to { opacity: 1; } }
+  }
+}
+
+/* ── Archive preview (Work) ──
+   Hovering a project in the archive list shows its image beside the cursor.
+   Only on devices with a mouse; footer.js moves it. */
+.fx-peek {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 900;
+  width: clamp(200px, 22vw, 320px);
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: var(--bg-card);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s var(--fx-ease);
+  will-change: transform;
+}
+.fx-peek.is-on { opacity: 1; }
+.fx-peek img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ── Next project strip (case pages) ──
+   The "next" link carries a wide image of the following project under the
+   previous/next row. The image is part of the link; build-next.js writes it. */
+.cs-nav:has(.cs-nav-media) {
+  position: relative;
+  padding-bottom: calc((100vw - 96px) * 0.36 + 48px);
+}
+.cs-nav-media {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  bottom: 48px;
+  height: calc((100vw - 96px) * 0.36);
+  overflow: hidden;
+  background: var(--bg-card);
+}
+.cs-nav-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.cs-nav-item.next:hover .cs-nav-media img { transform: scale(1.03); }
+.cs-nav:has(.cs-nav-media) .cs-nav-item.next:hover { opacity: 1; }
+@media (max-width: 640px) {
+  .cs-nav:has(.cs-nav-media) { padding-bottom: calc((100vw - 40px) * 0.62 + 28px); }
+  .cs-nav-media { left: 20px; right: 20px; bottom: 28px; height: calc((100vw - 40px) * 0.62); }
+}
+
 /* Intro */
 .cs-intro { padding: 0 48px 80px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
 .cs-intro p { font-size: 15px; color: var(--grey-mid); line-height: 1.7; margin: 0; }

@@ -79,8 +79,15 @@
   document.addEventListener('DOMContentLoaded', function() {
     const base = window.setTheme;
     window.setTheme = function(name, el) {
-      base(name, el || swatchFor(name));
-      try { localStorage.setItem('ff-theme', name); } catch (e) {}
+      const apply = function() {
+        base(name, el || swatchFor(name));
+        try { localStorage.setItem('ff-theme', name); } catch (e) {}
+      };
+      // Cross-fade to the new colours where the browser can (same timing as
+      // the page transitions in style.css); otherwise switch at once.
+      const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !still) document.startViewTransition(apply);
+      else apply();
     };
     let saved = null;
     try { saved = localStorage.getItem('ff-theme'); } catch (e) {}
@@ -178,13 +185,13 @@
      everything as is; each element animates once and is then left untouched. */
   const FX = {
     // containers that fade; the image/video inside does the scale settle
-    media: '.case, .card, .cs-media-full, .cs-grid > *, .cs-grid-3 > *, .cs-figrid > *, .cs-figrid-3 > *, .cs-slide, .lp-media > *',
+    media: '.case, .card, .cs-nav-media, .cs-media-full, .cs-grid > *, .cs-grid-3 > *, .cs-figrid > *, .cs-figrid-3 > *, .cs-slide, .lp-media > *',
     // boxes that are already an exact frame: scale the box itself
     frame: '.case-media, .card-media',
     // headlines and key text: split into words, revealed line by line
     type: 'h1, h2, .cs-tagline, .cs-pullquote blockquote, .intro-text',
     // supporting text: one block each
-    block: '.cs-tags, .cs-desc, .cs-intro p, .cs-section-label, .cs-strategy-intro p, .cs-description, .cs-credits-cols, .cs-story-head, .cs-nav-item, .work-header, .intro-body p, .service-item, .statement, .contact-grid > *, .experience-item, .feature-item, .outside-block, .lp-h, .lp-item, .legal-block, h3',
+    block: '.cs-tags, .cs-desc, .cs-intro p, .cs-section-label, .cs-strategy-intro p, .cs-description, .cs-credits-cols, .cs-story-head, .cs-nav-dir, .cs-nav-name, .work-header, .intro-body p, .service-item, .statement, .contact-grid > *, .experience-item, .feature-item, .outside-block, .lp-h, .lp-item, .legal-block, h3',
     skip: '#nav-mount, footer, .cookie-consent, .ds-reveal, [data-fx-off]',
     maxGroup: 4,   // neighbours entering together stagger up to this many steps
     maxLines: 5,   // lines of one headline stagger up to this many steps
@@ -255,7 +262,10 @@
       last = top;
       return line;
     });
-    words.forEach((w, i) => w.style.setProperty('--fx-l', Math.min(lines[i], FX.maxLines)));
+    words.forEach((w, i) => {
+      w.style.setProperty('--fx-l', Math.min(lines[i], FX.maxLines));
+      w.style.setProperty('--fx-k', (words.length > 1 ? i / (words.length - 1) : 0).toFixed(3));
+    });
     return undo;
   }
 
@@ -309,6 +319,17 @@
     }
 
     const reveal = (el, step) => {
+    // Pullquotes read in with scroll (style.css, "Pullquote read-in") where the
+    // browser supports it; they then skip the normal entrance.
+    if (!still && window.CSS && CSS.supports && CSS.supports('animation-timeline: view()')) {
+      scope.querySelectorAll('.cs-pullquote blockquote').forEach(el => {
+        if (el.closest(FX.skip)) return;
+        try {
+          if (splitWords(el)) { el.classList.add('fx-read'); el.setAttribute('data-fx-off', ''); }
+        } catch (e) {}
+      });
+    }
+
       const kind = armed.get(el);
       if (!kind) return;
       let undo = null;
@@ -408,6 +429,101 @@
     vids.forEach(v => observer.observe(v));
   }
   window.addEventListener('load', () => setTimeout(initVideoLazy, 50));
+  /* ─── ARCHIVE PREVIEW ───────────────────────────────────
+     On Work, hovering a project in the archive list shows its image beside
+     the cursor. Mouse devices only. The images come from previews.json,
+     written by build-next.js, and are fetched on the first hover. */
+  (function() {
+    const list = document.querySelector('.archive-section');
+    const fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!list || !fine) return;
+    let map = null, loading = false, box = null, img = null, current = '';
+    let x = 0, y = 0, tx = 0, ty = 0, raf = 0, over = null, last = null;
+    const load = () => {
+      if (map || loading) return;
+      loading = true;
+      fetch('/previews.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
+        .then(j => { map = j; if (over && last) show(over, last); }); // still hovering: show now
+    };
+    const place = () => {
+      // ease toward the cursor so the image trails slightly
+      x += (tx - x) * 0.18; y += (ty - y) * 0.18;
+      box.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+      raf = (Math.abs(tx - x) + Math.abs(ty - y) > 0.5 || box.classList.contains('is-on')) ? requestAnimationFrame(place) : 0;
+    };
+    const aim = (e) => {
+      const w = box.offsetWidth, h = box.offsetHeight;
+      // beside the cursor, but never on top of the name being hovered
+      const clear = over ? over.getBoundingClientRect().right + 20 : 0;
+      tx = Math.min(Math.max(e.clientX + 24, clear), window.innerWidth - w - 16);
+      ty = Math.max(16, Math.min(e.clientY - h / 2, window.innerHeight - h - 16));
+    };
+    function show(a, e) {
+      const src = map && map[a.getAttribute('href')];
+      if (!src) return;
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'fx-peek';
+        box.setAttribute('aria-hidden', 'true');
+        img = document.createElement('img');
+        img.alt = '';
+        box.appendChild(img);
+        document.body.appendChild(box);
+      }
+      if (current !== src) { current = src; img.src = src; }
+      aim(e);
+      if (!box.classList.contains('is-on')) { x = tx; y = ty; }
+      box.classList.add('is-on');
+      if (!raf) raf = requestAnimationFrame(place);
+    }
+    list.addEventListener('mouseover', (e) => {
+      const a = e.target.closest && e.target.closest('.ar-client a[href^="/"]');
+      if (!a) return;
+      over = a; last = e;
+      load();
+      show(a, e);
+    });
+    list.addEventListener('mousemove', (e) => {
+      last = e;
+      if (box && box.classList.contains('is-on')) aim(e);
+    });
+    list.addEventListener('mouseout', (e) => {
+      const a = e.target.closest && e.target.closest('.ar-client a');
+      if (!a || a.contains(e.relatedTarget)) return;
+      over = null;
+      if (box) box.classList.remove('is-on');
+    });
+    list.addEventListener('pointerenter', load, { once: true });
+  })();
+
+  /* ─── PAGE TRANSITION: CARD TO HERO ─────────────────────
+     The cross-fade between pages is CSS only (style.css, "Page transitions").
+     This tags the image of the project card being clicked, so the browser
+     can grow it into the hero of the case page it opens. */
+  document.addEventListener('click', (e) => {
+    const any = e.target.closest && e.target.closest('a[href]');
+    if (!any) return;
+    // A name may exist only once per page. This page's own hero gives its
+    // name up when another image takes it, or when it is off screen (it
+    // would otherwise fly in from far outside the viewport).
+    const hero = document.querySelector('main > .cs-header + .cs-media-full > :first-child');
+    const link = any.closest('a.case, a.card, a.cs-nav-item');
+    const media = link && link.querySelector('.case-media, .card-media, .cs-nav-media');
+    document.querySelectorAll('[data-fx-hero]').forEach(el => {
+      el.style.removeProperty('view-transition-name');
+      el.removeAttribute('data-fx-hero');
+    });
+    if (hero) {
+      const r = hero.getBoundingClientRect();
+      const off = r.bottom <= 0 || r.top >= window.innerHeight;
+      if (media || off) hero.style.setProperty('view-transition-name', 'none');
+      else hero.style.removeProperty('view-transition-name');
+    }
+    if (!media) return;
+    media.style.setProperty('view-transition-name', 'fx-hero');
+    media.setAttribute('data-fx-hero', '');
+  }, true);
+
 
   /* ─── COOKIE CONSENT + GA ───────────────────────────────── */
   const GA_ID = 'G-QGPYRWBXZ9';
