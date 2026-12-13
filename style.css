@@ -432,32 +432,76 @@ p a:hover,
   text-decoration: none;
 }
 
-/* ── Scroll reveal ── */
-.case,
-.cs-media-full,
-.cs-grid > *,
-.cs-grid-3 > * {
+/* ── Scroll reveal ──
+   Nothing here hides content on its own. footer.js adds the fx-* classes only
+   to elements that start below the first screen, so without JavaScript, with
+   reduced motion, and for everything above the fold, content just shows.
+   Tune the feel with the variables below. */
+:root {
+  --fx-ease: cubic-bezier(0.22, 0.61, 0.36, 1); /* gentle ease-out, no overshoot */
+  --fx-type-dur: 0.75s;       /* headline lines: fade + rise */
+  --fx-type-rise: 0.22em;     /* rise distance, relative to the type size */
+  --fx-line-stagger: 70ms;    /* delay between lines of one headline */
+  --fx-block-dur: 0.7s;       /* supporting text blocks */
+  --fx-block-rise: 10px;
+  --fx-media-fade: 0.8s;      /* images and video: fade */
+  --fx-media-dur: 1.2s;       /* images and video: scale settle */
+  --fx-media-scale: 1.04;     /* start scale, settles to 1 inside a fixed frame */
+  --fx-group-stagger: 80ms;   /* delay between neighbours that enter together */
+}
+
+/* Type: the element waits hidden, then its words come in line by line. */
+.fx-type { opacity: 0; }
+.fx-type.fx-split { opacity: 1; }
+.fx-w {
+  display: inline-block;
+  text-decoration: inherit;
   opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
-  /* Render on a clean composited layer. A sub-pixel scale() on a tall media
-     element tears the rasterized layer into a visible horizontal seam; dropping
-     scale() and pinning backface-visibility removes it without losing the fade. */
+  transform: translateY(var(--fx-type-rise));
+  transition: opacity var(--fx-type-dur) var(--fx-ease), transform var(--fx-type-dur) var(--fx-ease);
+  transition-delay: calc(var(--fx-i, 0) * var(--fx-group-stagger) + var(--fx-l, 0) * var(--fx-line-stagger));
+}
+.fx-in .fx-w { opacity: 1; transform: none; }
+
+/* Supporting text: one block, short rise and fade. */
+.fx-block {
+  opacity: 0;
+  transform: translateY(var(--fx-block-rise));
+  transition: opacity var(--fx-block-dur) var(--fx-ease), transform var(--fx-block-dur) var(--fx-ease);
+  transition-delay: calc(var(--fx-i, 0) * var(--fx-group-stagger));
+}
+.fx-block.fx-in { opacity: 1; transform: none; }
+
+/* Media: the container fades, the image or video settles from a slight
+   over-scale. The clip-path shrinks in step with the scale, so the visible
+   frame stays exactly where the layout put it and nothing spills or shifts. */
+.fx-media {
+  opacity: 0;
+  transition: opacity var(--fx-media-fade) var(--fx-ease);
+  transition-delay: calc(var(--fx-i, 0) * var(--fx-group-stagger));
+}
+.fx-media.fx-in { opacity: 1; }
+.fx-media.fx-zoom,
+.fx-media .fx-zoom {
+  transform: scale(var(--fx-media-scale));
+  clip-path: inset(calc((1 - 1 / var(--fx-media-scale)) * 50%));
+  transition: transform var(--fx-media-dur) var(--fx-ease), clip-path var(--fx-media-dur) var(--fx-ease);
+  transition-delay: calc(var(--fx-i, 0) * var(--fx-group-stagger));
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
-.case.in-view,
-.cs-media-full.in-view,
-.cs-grid > *.in-view,
-.cs-grid-3 > *.in-view {
-  opacity: 1;
-  transform: translateY(0);
+.fx-media.fx-in.fx-zoom,
+.fx-media.fx-in .fx-zoom {
+  transform: none;
+  clip-path: inset(0);
 }
-@media (prefers-reduced-motion: reduce) {
-  .case, .cs-media-full, .cs-grid > *, .cs-grid-3 > * {
-    opacity: 1;
-    transform: none;
-    transition: none;
+
+@media (prefers-reduced-motion: reduce), print {
+  .fx-type, .fx-block, .fx-media, .fx-zoom, .fx-w {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    transition: none !important;
   }
 }
 

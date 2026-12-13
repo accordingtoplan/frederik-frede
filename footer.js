@@ -169,48 +169,211 @@
   const mount = document.getElementById('footer-mount');
   if (mount) mount.innerHTML = FOOTER_HTML;
 
-  /* ─── SCROLL REVEAL ───────────────────────────────────── */
-  function initReveal() {
-    const targets = document.querySelectorAll('.case, .cs-media-full, .cs-grid > *, .cs-grid-3 > *');
-    if (!targets.length) return;
-    const isMobile = window.innerWidth <= 640;
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry, i) => {
-        if (entry.isIntersecting) {
-          entry.target.style.transitionDelay = (i % 2) * 90 + 'ms';
-          entry.target.classList.add('in-view');
-          // Autoplay alone can leave a video paused on its first frame (looks
-          // like a stuck poster). Explicitly play any video as it reveals —
-          // covers plain-src videos that aren't wired to the lazy-loader.
-          entry.target.querySelectorAll('video').forEach(v => {
-            const p = v.play();
-            if (p && p.catch) p.catch(() => {});
-          });
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: isMobile ? 0.05 : 0.15, rootMargin: isMobile ? '0px 0px -10% 0px' : '0px 0px -40px 0px' });
-    targets.forEach(el => observer.observe(el));
-    // Safety net: if anything ALREADY IN/near the viewport is still hidden a
-    // moment after load (observer raced, errored, or never fired), reveal +
-    // play it. Scoped to the visible region so below-fold content keeps its
-    // staggered scroll-reveal instead of all popping in at once.
-    setTimeout(() => {
-      targets.forEach(el => {
-        if (el.classList.contains('in-view')) return;
-        const r = el.getBoundingClientRect();
-        const near = r.top < window.innerHeight + 200 && r.bottom > -200;
-        if (near) {
-          el.classList.add('in-view');
-          el.querySelectorAll('video').forEach(v => {
-            const p = v.play();
-            if (p && p.catch) p.catch(() => {});
-          });
-        }
-      });
-    }, 2500);
+  /* ─── SCROLL REVEAL ─────────────────────────────────────
+     Type, supporting text and media come in once as they enter the viewport.
+     The look (easing, durations, distances, stagger) lives in style.css under
+     "Scroll reveal". This only decides what animates and when.
+     Rules: only elements that start below the first screen are hidden, so the
+     hero headline and image paint immediately; reduced motion and no-JS show
+     everything as is; each element animates once and is then left untouched. */
+  const FX = {
+    // containers that fade; the image/video inside does the scale settle
+    media: '.case, .card, .cs-media-full, .cs-grid > *, .cs-grid-3 > *, .cs-figrid > *, .cs-figrid-3 > *, .cs-slide, .lp-media > *',
+    // boxes that are already an exact frame: scale the box itself
+    frame: '.case-media, .card-media',
+    // headlines and key text: split into words, revealed line by line
+    type: 'h1, h2, .cs-tagline, .cs-pullquote blockquote, .intro-text',
+    // supporting text: one block each
+    block: '.cs-tags, .cs-desc, .cs-intro p, .cs-section-label, .cs-strategy-intro p, .cs-description, .cs-credits-cols, .cs-story-head, .cs-nav-item, .work-header, .intro-body p, .service-item, .statement, .contact-grid > *, .experience-item, .feature-item, .outside-block, .lp-h, .lp-item, .legal-block, h3',
+    skip: '#nav-mount, footer, .cookie-consent, .ds-reveal, [data-fx-off]',
+    maxGroup: 4,   // neighbours entering together stagger up to this many steps
+    maxLines: 5,   // lines of one headline stagger up to this many steps
+    settle: 2600   // ms after which the helper classes are removed again
+  };
+
+  function playVideos(el) {
+    // Autoplay alone can leave a video paused on its first frame (looks like a
+    // stuck poster). Explicitly play any video as it comes into view.
+    el.querySelectorAll('video').forEach(v => {
+      const p = v.play();
+      if (p && p.catch) p.catch(() => {});
+    });
   }
-  window.addEventListener('load', () => setTimeout(initReveal, 50));
+
+  // Wrap each word of a headline in a span without changing how it wraps.
+  function splitWords(el) {
+    const height = el.offsetHeight;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode);
+    const words = [], joiners = [];
+    let glued = false; // previous character was not a space: no line break allowed here
+    texts.forEach(t => {
+      const s = t.nodeValue;
+      if (!/\S/.test(s)) { glued = false; return; }
+      const frag = document.createDocumentFragment();
+      s.split(/(\s+)/).forEach(part => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); glued = false; return; }
+        // keep the break opportunity after a hyphen inside a word
+        const pieces = [];
+        let cur = '';
+        for (let i = 0; i < part.length; i++) {
+          cur += part[i];
+          if (part[i] === '-' && cur.length > 1 && i < part.length - 1 && part[i + 1] !== '-') { pieces.push(cur); cur = ''; }
+        }
+        if (cur) pieces.push(cur);
+        pieces.forEach((piece, j) => {
+          if (j === 0 && glued) {
+            // e.g. the comma after a link: a word joiner keeps it on the same line
+            const wj = document.createTextNode('⁠');
+            joiners.push(wj);
+            frag.appendChild(wj);
+          }
+          const w = document.createElement('span');
+          w.className = 'fx-w';
+          w.textContent = piece;
+          words.push(w);
+          frag.appendChild(w);
+        });
+        glued = true;
+      });
+      t.parentNode.replaceChild(frag, t);
+    });
+    const undo = () => {
+      words.forEach(w => { if (w.parentNode) w.parentNode.replaceChild(document.createTextNode(w.textContent), w); });
+      joiners.forEach(j => { if (j.parentNode) j.parentNode.removeChild(j); });
+      el.normalize();
+    };
+    // If wrapping changed the layout at all, give up on the split.
+    if (!words.length || el.offsetHeight !== height) { undo(); return null; }
+    // Same top edge means same line.
+    let line = 0, last = null;
+    const lines = words.map(w => {
+      const top = w.getBoundingClientRect().top;
+      if (last !== null && Math.abs(top - last) > 4) line++;
+      last = top;
+      return line;
+    });
+    words.forEach((w, i) => w.style.setProperty('--fx-l', Math.min(lines[i], FX.maxLines)));
+    return undo;
+  }
+
+  function initReveal() {
+    const hasIO = 'IntersectionObserver' in window;
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scope = document.querySelector('main') || document.body;
+    const mediaEls = Array.from(scope.querySelectorAll(FX.media)).filter(el => !el.closest(FX.skip));
+    if (!hasIO) return;
+
+    const armed = new Map(); // element -> kind
+    const disarm = (el) => {
+      const kind = armed.get(el);
+      if (!kind) return;
+      armed.delete(el);
+      el.classList.remove('fx-' + kind, 'fx-in', 'fx-split', 'fx-zoom');
+      el.querySelectorAll('.fx-zoom').forEach(z => z.classList.remove('fx-zoom'));
+      el.style.removeProperty('--fx-i');
+    };
+
+    try {
+      if (!still) {
+        const vh = window.innerHeight;
+        const arm = (selector, kind) => {
+          scope.querySelectorAll(selector).forEach(el => {
+            if (armed.has(el) || el.closest(FX.skip)) return;
+            if (el.parentElement && el.parentElement.closest('.fx-media, .fx-type, .fx-block')) return;
+            const r = el.getBoundingClientRect();
+            // Anything on (or above) the first screen stays visible: no delay
+            // for the headline or the largest image.
+            if (r.top < vh || (r.width === 0 && r.height === 0)) return;
+            if (kind === 'type' && el.querySelector('img, picture, video, svg, iframe')) kind = 'block';
+            el.classList.add('fx-' + kind);
+            armed.set(el, kind);
+            if (kind === 'media') {
+              const frame = el.matches(FX.frame) ? el : el.querySelector(FX.frame);
+              if (el.matches('.cs-slide')) el.classList.add('fx-zoom');
+              else if (frame) frame.classList.add('fx-zoom');
+              else el.querySelectorAll('img, video, iframe, .yt-facade').forEach(m => {
+                if (!m.closest('.yt-facade') || m.matches('.yt-facade')) m.classList.add('fx-zoom');
+              });
+            }
+          });
+        };
+        arm(FX.media, 'media');
+        arm(FX.type, 'type');
+        arm(FX.block, 'block');
+      }
+    } catch (e) {
+      Array.from(armed.keys()).forEach(disarm);
+    }
+
+    const reveal = (el, step) => {
+      const kind = armed.get(el);
+      if (!kind) return;
+      let undo = null;
+      try {
+        el.style.setProperty('--fx-i', Math.min(step, FX.maxGroup));
+        if (kind === 'type') {
+          undo = splitWords(el);
+          if (undo) {
+            el.classList.add('fx-split');
+          } else {
+            // could not split cleanly: bring it in as one block instead
+            el.classList.remove('fx-type');
+            el.classList.add('fx-block');
+            armed.set(el, 'block');
+          }
+        }
+        void el.offsetWidth; // commit the start state before switching it on
+        el.classList.add('fx-in');
+      } catch (e) {
+        if (undo) undo();
+        disarm(el);
+        return;
+      }
+      setTimeout(() => { if (undo) undo(); disarm(el); }, FX.settle);
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+      let step = 0;
+      entries.forEach(entry => {
+        const el = entry.target;
+        if (!entry.isIntersecting) return;
+        observer.unobserve(el);
+        if (el.matches(FX.media)) playVideos(el);
+        if (!armed.has(el)) return;
+        // already scrolled past (anchor link, restored scroll, fast jump): just show it
+        if (entry.boundingClientRect.bottom <= 0) disarm(el);
+        else reveal(el, step++);
+      });
+      // The root reaches far above the viewport, so an element counts as soon
+      // as its top is over the trigger line, 8% up from the bottom edge, even
+      // if a jump carried it straight past the screen.
+    }, { threshold: 0, rootMargin: '1000000px 0px -8% 0px' });
+
+    const watched = new Set(mediaEls);
+    armed.forEach((kind, el) => watched.add(el));
+    watched.forEach(el => observer.observe(el));
+
+    // At the very end of the page nothing can cross the trigger line any more:
+    // bring in whatever is still waiting.
+    const atEnd = () => {
+      if (!armed.size) { window.removeEventListener('scroll', atEnd); return; }
+      if (window.innerHeight + window.scrollY < document.documentElement.scrollHeight - 4) return;
+      let step = 0;
+      Array.from(armed.keys()).forEach(el => {
+        if (el.classList.contains('fx-in')) return;
+        const r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) { observer.unobserve(el); reveal(el, step++); }
+      });
+    };
+    window.addEventListener('scroll', atEnd, { passive: true });
+  }
+  // Runs once the page's own scripts have built their grids, before first
+  // paint where the browser allows, so below-the-fold content never flashes.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initReveal);
+  else initReveal();
 
   /* ─── VIDEO LAZY-LOAD ─────────────────────────────────── */
   /* Loads <video data-lazy> sources only when near the viewport.
