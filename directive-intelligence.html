@@ -110,6 +110,15 @@
   .ds.ice-bg::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0) 100%); }
   .ds.ice-bg > .ds-inner { position: relative; }
   .ds.ice-bg .ds-card { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  /* Reference slides with photos */
+  .ds.ref-photo { position: relative; background: #111 var(--bg) center/cover no-repeat; --card: rgba(10,14,22,0.55); --mid: rgba(255,255,255,0.8); --ink: #fff; color: #fff; }
+  .ds.ref-photo::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.3) 45%, rgba(0,0,0,0.7) 100%); }
+  .ds.ref-photo > .ds-inner { position: relative; }
+  .ds.ref-photo .ds-card { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .ds.ref-light { position: relative; background: #eee var(--bg) center/cover no-repeat; --card: rgba(255,255,255,0.84); }
+  .ds.ref-light::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.25) 50%, rgba(255,255,255,0.05) 100%); }
+  .ds.ref-light > .ds-inner { position: relative; }
+  .ds.ref-light .ds-card { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .ds.surf-bg { background: #111 url(/assets/direction-intel/di-calm-surfer.jpg) center 45%/cover no-repeat; position: relative; --card: rgba(10,10,10,0.55); }
   .ds.surf-bg::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0.65)); }
   .ds.surf-bg > .ds-inner { position: relative; }
@@ -411,7 +420,7 @@
 </section>
 
 <!-- REFERENCE: COMMUNITY DEVELOPER (unnamed) -->
-<section class="ds">
+<section class="ds ref-photo" style="--bg:url(/assets/direction-intel/lewis-aerial.jpg)">
   <div class="ds-inner">
     <div class="ds-head ds-reveal">
       <span class="ds-label">Reference · A family-owned community developer</span>
@@ -425,11 +434,11 @@
   </div>
 </section>
 
-<!-- REFERENCE: NZZ -->
-<section class="ds">
+<!-- REFERENCE: PUBLISHING HOUSE (unnamed) -->
+<section class="ds ref-photo" style="--bg:url(/assets/direction-intel/di-calm-hero-poster.jpg)">
   <div class="ds-inner">
     <div class="ds-head ds-reveal">
-      <span class="ds-label">Reference · NZZ</span>
+      <span class="ds-label">Reference · An international publishing and media house</span>
       <h2>Almost 250 years of journalism, held in one system for every editor, designer and tool.</h2>
     </div>
     <div class="ds-cards">
@@ -441,7 +450,7 @@
 </section>
 
 <!-- REFERENCES -->
-<section class="ds">
+<section class="ds ref-light" style="--bg:url(/assets/direction-intel/di-calm-pool-forest.jpg)">
   <div class="ds-inner">
     <div class="ds-head ds-reveal">
       <span class="ds-label">References</span>
