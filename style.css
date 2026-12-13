@@ -156,14 +156,73 @@ body {
   .nav-right.open .nav-close { display: block; }
 }
 
-/* ─── FOOTER ──────────────────────────────────────────────── */
+/* ─── FOOTER ────────────────────────────────────────────────
+   Curtain: the footer is pinned to the bottom of the viewport underneath
+   the page, in a contrasting colour (black; white on black; black on red). <main> carries the page
+   background and scrolls away to uncover it. Pinning needs a viewport
+   taller than the footer, so short screens, reduced motion and pages
+   without <main> + <footer> get the same footer in normal flow. */
+
+body { isolation: isolate; }
+main { display: flow-root; background: var(--bg); }
 
 .footer-bar {
-  padding: 24px 48px 32px;
+  --footer-bg: #111;
+  --footer-fg: #fff;
+  --grey-dark: var(--footer-fg);
+  --grey-mid: color-mix(in srgb, var(--footer-fg) 78%, var(--footer-bg));
+  --grey-light: color-mix(in srgb, var(--footer-fg) 70%, var(--footer-bg));
+  background: var(--footer-bg);
+  color: var(--footer-fg);
+  overflow: clip;
+}
+[data-theme="black"] .footer-bar,
+[data-theme="signal"] .footer-bar {
+  --footer-bg: var(--fg);
+  --footer-fg: var(--bg);
+}
+[data-theme="signal"] .footer-bar {
+  --grey-mid: color-mix(in srgb, var(--footer-fg) 92%, var(--footer-bg));
+  --grey-light: color-mix(in srgb, var(--footer-fg) 88%, var(--footer-bg));
 }
 
-.footer-top-row {
-  margin-bottom: 16px;
+.footer-inner {
+  min-height: 230px;
+  padding: 32px 48px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+@media (min-height: 620px) and (prefers-reduced-motion: no-preference) {
+  main + footer,
+  main + footer > #footer-mount { display: contents; }
+  /* Pages with scroll snap (directive-intelligence) snap to the page end here;
+     a pinned element gives no stable snap position of its own. */
+  main + footer::after { content: ""; display: block; scroll-snap-align: end; }
+  main + footer .footer-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: -1;
+  }
+  /* --curtain: 0 covered → 1 fully uncovered, set by footer.js */
+  main + footer .footer-inner {
+    transform: translate3d(0, calc((1 - var(--curtain, 1)) * 6vh), 0);
+  }
+  /* The letters rise out of the mask one after another once footer.js
+     marks the footer open, and drop back when it is covered again. */
+  main + footer .footer-frak span {
+    transition: transform 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  main + footer .footer-frak span:nth-child(2) { transition-delay: 0.16s; }
+  main + footer .footer-frak span:nth-child(3) { transition-delay: 0.32s; }
+  main + footer .footer-frak span:nth-child(4) { transition-delay: 0.48s; }
+  main + footer .footer-frak span:nth-child(5) { transition-delay: 0.64s; }
+  main + footer .footer-bar.curtain-on:not(.is-open) .footer-frak span {
+    transform: translate3d(0, 105%, 0);
+    transition: none;
+  }
 }
 
 .footer-logo-row {
@@ -176,7 +235,7 @@ body {
 .footer-bottom-row {
   display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 24px;
 }
@@ -193,10 +252,11 @@ body {
   height: 48px;
   width: auto;
   display: block;
+  filter: invert(1);
 }
 
 [data-theme="black"] .footer-logo {
-  filter: invert(1);
+  filter: none;
 }
 
 .footer-copy {
@@ -222,11 +282,20 @@ button.footer-cookie-btn {
 button.footer-cookie-btn:hover { color: var(--grey-dark); }
 
 .footer-frak {
+  display: inline-block;
   font-family: var(--font-frak);
-  font-size: 15px;
+  font-weight: var(--regular);
+  font-size: 34px;
+  line-height: 1;
   letter-spacing: 0;
   text-transform: none;
+  color: var(--footer-fg);
+  margin: 0 0.12em;
+  /* The mask the letters rise out of: open on three sides for the
+     swashes, closed along the bottom. Does not affect layout. */
+  clip-path: inset(-0.4em -0.3em -0.1em -0.3em);
 }
+.footer-frak span { display: inline-block; }
 
 .footer-links { display: flex; gap: 24px; }
 
@@ -355,7 +424,8 @@ button.footer-cookie-btn:hover { color: var(--grey-dark); }
   .nav-right.open ul a { font-size: 24px; }
 
   /* Footer — stack on mobile */
-  .footer-bar { padding: 24px 20px 32px; }
+  .footer-inner { padding: 28px 20px 28px; gap: 28px; min-height: 220px; }
+  .footer-frak { font-size: 30px; }
   .footer-logo-row { gap: 12px; }
   .footer-logo { height: 40px; }
   .footer-marker { width: 130px; }
@@ -505,63 +575,6 @@ p a:hover,
   }
 }
 
-/* ─── COOKIE CONSENT ───────────────────────────────── */
-.cookie-consent {
-  position: fixed;
-  left: 24px;
-  bottom: 24px;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 16px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  font-size: var(--t-label);
-  font-weight: var(--bold);
-  color: var(--grey-mid);
-  opacity: 0;
-  transform: translateY(8px);
-  pointer-events: none;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-.cookie-consent.visible { opacity: 1; transform: none; pointer-events: auto; }
-.cookie-actions { display: flex; gap: 12px; }
-.cookie-actions button {
-  font-family: var(--font);
-  font-size: var(--t-label);
-  font-weight: var(--bold);
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--grey-mid);
-  cursor: pointer;
-}
-.cookie-actions button:hover,
-#cookieAccept { color: var(--grey-dark); }
-@media (max-width: 640px) {
-  .cookie-consent { left: 16px; right: 16px; bottom: 16px; }
-}
-
-/* ============================================================
-   CASE STUDY LAYOUT — migrated from per-page inline <style>.
-   Single source of truth for the shared .cs-* ruleset (plus the
-   shared footer-logo block). Built empirically from the dominant
-   declaration body of each selector across the 81 case pages
-   (see cc-docs/_inventory.py). Genuinely page-specific variants
-   stay inline on their own page and override these via source
-   order (style.css is linked before each page's inline <style>).
-   Migrated 2026-06-15. Ref: cc-docs/CC-PROMPT-css-migration.md
-   ============================================================ */
-
-/* Header */
-.cs-header { padding: 80px 48px 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: end; }
-.cs-title { font-size: clamp(56px, 8vw, 96px); font-weight: 700; line-height: 0.92; letter-spacing: -0.035em; color: var(--grey-dark); margin: 0; }
-.cs-meta { display: flex; flex-direction: column; gap: 20px; padding-bottom: 4px; }
-.cs-tags { font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--grey-light); }
-.cs-tagline { font-size: clamp(20px, 2.8vw, 32px); font-weight: 700; color: var(--grey-dark); line-height: 1.1; letter-spacing: -0.02em; }
-.cs-desc { font-size: 15px; color: var(--grey-mid); line-height: 1.65; max-width: 420px; }
-
 /* ── Page transitions ──
    A short cross-fade between pages. The nav holds still. When a project card
    is clicked, footer.js tags its image so it grows into the case hero.
@@ -683,6 +696,63 @@ p a:hover,
   .cs-nav:has(.cs-nav-media) { padding-bottom: calc((100vw - 40px) * 0.62 + 28px); }
   .cs-nav-media { left: 20px; right: 20px; bottom: 28px; height: calc((100vw - 40px) * 0.62); }
 }
+
+/* ─── COOKIE CONSENT ───────────────────────────────── */
+.cookie-consent {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  font-size: var(--t-label);
+  font-weight: var(--bold);
+  color: var(--grey-mid);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.cookie-consent.visible { opacity: 1; transform: none; pointer-events: auto; }
+.cookie-actions { display: flex; gap: 12px; }
+.cookie-actions button {
+  font-family: var(--font);
+  font-size: var(--t-label);
+  font-weight: var(--bold);
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--grey-mid);
+  cursor: pointer;
+}
+.cookie-actions button:hover,
+#cookieAccept { color: var(--grey-dark); }
+@media (max-width: 640px) {
+  .cookie-consent { left: 16px; right: 16px; bottom: 16px; }
+}
+
+/* ============================================================
+   CASE STUDY LAYOUT — migrated from per-page inline <style>.
+   Single source of truth for the shared .cs-* ruleset (plus the
+   shared footer-logo block). Built empirically from the dominant
+   declaration body of each selector across the 81 case pages
+   (see cc-docs/_inventory.py). Genuinely page-specific variants
+   stay inline on their own page and override these via source
+   order (style.css is linked before each page's inline <style>).
+   Migrated 2026-06-15. Ref: cc-docs/CC-PROMPT-css-migration.md
+   ============================================================ */
+
+/* Header */
+.cs-header { padding: 80px 48px 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: end; }
+.cs-title { font-size: clamp(56px, 8vw, 96px); font-weight: 700; line-height: 0.92; letter-spacing: -0.035em; color: var(--grey-dark); margin: 0; }
+.cs-meta { display: flex; flex-direction: column; gap: 20px; padding-bottom: 4px; }
+.cs-tags { font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--grey-light); }
+.cs-tagline { font-size: clamp(20px, 2.8vw, 32px); font-weight: 700; color: var(--grey-dark); line-height: 1.1; letter-spacing: -0.02em; }
+.cs-desc { font-size: 15px; color: var(--grey-mid); line-height: 1.65; max-width: 420px; }
 
 /* Intro */
 .cs-intro { padding: 0 48px 80px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }

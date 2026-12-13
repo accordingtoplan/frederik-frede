@@ -133,6 +133,7 @@
   })();
 
   const FOOTER_HTML = `<div class="footer-bar">
+      <div class="footer-inner">
       <div class="footer-top-row">
         <div class="footer-logo-row">
           <img src="/frede-logo.webp" width="52" height="80" alt="FREDE" class="footer-logo">
@@ -153,7 +154,7 @@
         </div>
       </div>
       <div class="footer-bottom-row">
-        <span class="footer-copy">© 2026 <span class="footer-frak">Frede</span> · <a href="/imprint.html" class="footer-copy-link">Imprint</a> · <button class="footer-copy-link footer-cookie-btn" onclick="resetConsent()">Cookie settings</button></span>
+        <span class="footer-copy">© 2026 <span class="footer-frak"><span>F</span><span>r</span><span>e</span><span>d</span><span>e</span></span> · <a href="/imprint.html" class="footer-copy-link">Imprint</a> · <button class="footer-copy-link footer-cookie-btn" onclick="resetConsent()">Cookie settings</button></span>
         <div class="footer-links">
           <a href="https://instagram.com/frederikfrede" target="_blank" rel="noopener">Instagram</a>
           <a href="https://linkedin.com/in/frede" target="_blank" rel="noopener">LinkedIn</a>
@@ -163,6 +164,7 @@
           <input type="email" name="email" aria-label="Email address" placeholder="your@email.com" class="subscribe-input" required>
           <button type="submit" class="subscribe-btn">Subscribe</button>
         </form>
+      </div>
       </div>
     </div>
     <div class="cookie-consent" id="cookieConsent">
@@ -175,6 +177,43 @@
 
   const mount = document.getElementById('footer-mount');
   if (mount) mount.innerHTML = FOOTER_HTML;
+
+  /* ─── FOOTER CURTAIN ────────────────────────────────────
+     The footer sits pinned under the page (CSS, position: sticky) and is
+     uncovered as <main> scrolls away. This adds the drift (--curtain runs
+     0 → 1 with how much of the footer is uncovered; style.css turns that
+     into a small translate) and the classes that play the Fraktur letters.
+     Without it the footer is static and the letters are simply there. */
+  (function() {
+    const bar = mount && mount.querySelector('.footer-bar');
+    const page = document.querySelector('main');
+    if (!bar || !page || !window.matchMedia) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let queued = false;
+    function update() {
+      queued = false;
+      if (still.matches || getComputedStyle(bar).position !== 'sticky') {
+        bar.style.removeProperty('--curtain');
+        bar.classList.remove('curtain-on', 'is-open');
+        return;
+      }
+      const h = bar.offsetHeight || 1;
+      const open = (window.innerHeight - page.getBoundingClientRect().bottom) / h;
+      bar.style.setProperty('--curtain', Math.max(0, Math.min(1, open)).toFixed(3));
+      // The Fraktur letters play on their own clock: in once the footer is
+      // mostly uncovered, reset once it is covered again.
+      bar.classList.add('curtain-on');
+      if (open > 0.6) bar.classList.add('is-open');
+      else if (open < 0.1) bar.classList.remove('is-open');
+    }
+    function queue() {
+      if (!queued) { queued = true; window.requestAnimationFrame(update); }
+    }
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue);
+    window.addEventListener('load', queue);
+    queue();
+  })();
 
   /* ─── SCROLL REVEAL ─────────────────────────────────────
      Type, supporting text and media come in once as they enter the viewport.
