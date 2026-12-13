@@ -113,6 +113,9 @@
 
   /* Contact */
   .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 80px; }
+  .contact-wrap { display: grid; grid-template-columns: 1fr minmax(0, 420px); gap: 80px; align-items: start; }
+  .contact-photo { margin: 0; }
+  .contact-photo img { display: block; width: 100%; height: auto; }
   .contact-label {
     font-size: var(--t-label);
     letter-spacing: var(--ls-label);
@@ -190,6 +193,7 @@
     .cap-list { columns: 1; }
     .services-list { grid-template-columns: 1fr; }
     .contact-grid { grid-template-columns: 1fr; gap: 28px; }
+    .contact-wrap { grid-template-columns: 1fr; gap: 40px; }
     .clients-list { columns: 1; }
     .section { margin-bottom: 80px; }
     .intro-body p { font-size: clamp(18px, 5vw, 24px); }
@@ -442,6 +446,7 @@
       <span class="section-letter">C</span>
       <h2 class="section-title">Contact</h2>
     </div>
+    <div class="contact-wrap">
     <div class="contact-grid">
       <div>
         <div class="contact-label">Get in touch</div>
@@ -468,6 +473,8 @@
           </form>
         </div>
       </div>
+    </div>
+    <figure class="contact-photo"><img src="/assets/direction-intel/di-calm-skate-street.jpg" width="1080" height="1080" alt="Barefoot on a sunny street, a skateboard balanced on one foot, black and white" loading="lazy"></figure>
     </div>
   </div>
 
