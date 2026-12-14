@@ -56,8 +56,11 @@
   /* System map */
   .m-wrap { position: relative; }
   .ds-cardlink { display: block; color: inherit; text-decoration: none; transition: transform .3s ease; }
-  .ds-cardlink:hover { transform: translateY(-3px); }
+  @media (hover: hover) { .ds-cardlink:hover { transform: translateY(-3px); } }
   .ds-ext { font-weight: 400; opacity: 0.55; }
+  .ds-units { display: inline-block; margin: 8px 0 0; padding: 10px 16px; border-radius: 12px; background: var(--card); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 15px; line-height: 1.5; font-weight: 600; color: var(--ink); }
+  .ds-units .ds-label { display: block; padding: 0; margin-bottom: 2px; font-size: 11px; font-weight: 400; }
+  @media (max-width: 640px) { .ds-units { font-size: 12px; margin-top: 6px; padding: 8px 10px; } }
   .ds-maplink { display: inline-block; margin-top: 18px; font-size: 14px; font-weight: 700; color: inherit; text-decoration: none; border-bottom: 2px solid currentColor; padding-bottom: 2px; }
   .ds-maplink:hover { opacity: 0.6; }
   .m-group rect { fill: rgba(0,0,0,0.025); stroke: rgba(0,0,0,0.14); stroke-dasharray: 3 3; }
@@ -234,7 +237,9 @@
     section.ds .ds-links { gap: 4px 24px; }
     .ds-cardquote { font-size: 14px; }
     section.ds .ds-cards::-webkit-scrollbar { display: none; }
-    section.ds .ds-card { flex: 0 0 78%; scroll-snap-align: start; padding: 20px; }
+    section.ds .ds-card { flex: 0 0 78%; scroll-snap-align: start; scroll-snap-stop: always; padding: 20px; }
+    section.ds .ds-cards, .ds-proof { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+    .ds-proof .ds-cardquote { scroll-snap-stop: always; }
     section.ds .ds-head { margin-bottom: 20px; }
     section.ds h2 { font-size: 30px; }
     section.ds .ds-body p { font-size: 16px; margin-bottom: 0.6em; }
@@ -523,18 +528,7 @@
       <div><dt>Meta, Google</dt><dd>Ads and search</dd></div>
     </dl>
     <p class="ds-trust ds-reveal">In the company's own accounts or on its own servers. Agents read by default. Changes need a person's approval.</p>
-    <div class="ds-body ds-reveal">
-      <ul class="ds-chips">
-        <li>Strategy</li>
-        <li>Planning</li>
-        <li>Sales and retail</li>
-        <li>Billing</li>
-        <li>Contracts</li>
-        <li>Intranet</li>
-        <li>Data</li>
-        <li>HR</li>
-      </ul>
-    </div>
+    <br><p class="ds-units ds-reveal"><span class="ds-label">Also running on it</span>Strategy &middot; Planning &middot; Sales and retail &middot; Billing &middot; Contracts &middot; Intranet &middot; Data &middot; HR</p>
   </div>
 </section>
 
@@ -625,7 +619,10 @@
   if (!('IntersectionObserver' in window)) { revealAll(); return; }
   var io = new IntersectionObserver(function(entries){
     entries.forEach(function(entry){
-      if (entry.isIntersecting) { entry.target.classList.add('in-view'); io.unobserve(entry.target); }
+      if (!entry.isIntersecting) return;
+      var row = entry.target.parentElement && entry.target.parentElement.classList.contains('ds-cards') ? entry.target.parentElement : null;
+      var group = row ? row.querySelectorAll('.ds-reveal') : [entry.target];
+      Array.prototype.forEach.call(group, function(el){ el.classList.add('in-view'); io.unobserve(el); });
     });
   }, { threshold: 0.15, rootMargin: '0px 0px -60px 0px' });
   targets.forEach(function(el){ io.observe(el); });
